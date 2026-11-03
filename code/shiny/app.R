@@ -879,6 +879,7 @@ ui <- function(request) {
         type = "image/png",
         href = "allen_institute_logo.svg"
       ),
+      includeHTML("google-analytics.html"),
       tags$style(HTML(
         "
 

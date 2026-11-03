@@ -9,11 +9,6 @@
     "content_category": null,
     "has_parameters": false
   },
-  "environment": {
-    "r": {
-      "package_repository_resolution": "lax"
-    }
-  },
   "packages": {
     "DT": {
       "Source": "CRAN",
@@ -2009,7 +2004,7 @@
   },
   "files": {
     ".Rprofile": {
-      "checksum": "cebea9af944e25ba802dd11df3d26263"
+      "checksum": "bcba2aceddcf00f1e38e81f7d7ecfd47"
     },
     "abc_atlas_gene_url_function.R": {
       "checksum": "87f4146ae62c844d4d169fecbed4809d"
@@ -2021,7 +2016,10 @@
       "checksum": "7718ac78a6d6dc3737beaa189a4ac8b7"
     },
     "app.R": {
-      "checksum": "937e8e99894c323d7dfe1d70a123dd20"
+      "checksum": "de00727c6e79e8e1f156537beb57edf2"
+    },
+    "google-analytics.html": {
+      "checksum": "dbf19f0efeb710356b32980b8b5403be"
     },
     "table_column_definitions.csv": {
       "checksum": "9326d33cfcec41114a411a6cdefe51cc"
