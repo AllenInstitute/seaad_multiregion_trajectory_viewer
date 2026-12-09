@@ -18,10 +18,7 @@ app_title <- "SEA-AD Multiregion Gene Expression Viewer"
 
 s3_bucket_name <- "sea-ad-single-cell-profiling"
 s3_region <- "us-west-2"
-s3_prefix <- paste0(
-  "Multiregion_2026/previous_objects/parquet/",
-  "Multiregion_2026"
-)
+s3_prefix <- "Multiregion_2026/viewer/SEAAD_multiregion"
 
 bucket <- arrow::s3_bucket(
   bucket = s3_bucket_name,
