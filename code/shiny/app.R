@@ -1308,6 +1308,7 @@ ui <- function(request) {
                                           conditionalPanel(condition = "input.plot_type == 'trajectory'",
                                                            selectInput("smoother", "Trend line", c("Linear fit" = "lm", "LOESS smoother" = "loess", "None" = "none"), "lm"),
                                                            checkboxInput("show_fit_error", "Show 95% confidence (error of fit)", TRUE),
+                                                           checkboxInput("show_statistics_in_title", "Show statistics in title", TRUE),
                                                            checkboxInput("show_points", "Show individual observations", TRUE)
                                           ),
                                           conditionalPanel(condition = "input.plot_type == 'violin' || input.plot_type == 'trajectory'",
@@ -1322,6 +1323,7 @@ ui <- function(request) {
                                           ),
                                           conditionalPanel(condition = "input.plot_type == 'violin'",
                                                            selectInput("violin_display", "Distribution display", c("Violin" = "violin", "Boxplot" = "boxplot"), "violin"),
+                                                           checkboxInput("show_statistics_in_title_violin", "Show statistics in title", TRUE),
                                                            checkboxInput("show_violin_points", "Show individual observations", TRUE)
                                           ),
                                           conditionalPanel(condition = "input.plot_type != 'correlation'",
@@ -1719,6 +1721,8 @@ server <- function(input, output, session) {
     "show_heatmap_counts",
     "show_points",
     "show_fit_error",
+    "show_statistics_in_title",
+    "show_statistics_in_title_violin",
     "violin_display",
     "violin_facets_per_page",
     "violin_page",
@@ -2968,6 +2972,8 @@ server <- function(input, output, session) {
       session, "show_points", value = isTRUE(saved$show_points)
     )
     updateCheckboxInput(session, "show_fit_error", value = isTRUE(saved$show_fit_error))
+    if (!is.null(saved$show_statistics_in_title)) updateCheckboxInput(session, "show_statistics_in_title", value = isTRUE(saved$show_statistics_in_title))
+    if (!is.null(saved$show_statistics_in_title_violin)) updateCheckboxInput(session, "show_statistics_in_title_violin", value = isTRUE(saved$show_statistics_in_title_violin))
     if (!is.null(saved$violin_display)) {
       updateSelectInput(session, "violin_display", selected = saved$violin_display)
     }
@@ -3171,6 +3177,8 @@ server <- function(input, output, session) {
     updateSelectInput(session, "smoother", selected = "lm")
     updateCheckboxInput(session, "show_points", value = TRUE)
     updateCheckboxInput(session, "show_fit_error", value = TRUE)
+    updateCheckboxInput(session, "show_statistics_in_title", value = TRUE)
+    updateCheckboxInput(session, "show_statistics_in_title_violin", value = TRUE)
     updateSelectInput(session, "violin_display", selected = "violin")
     updateSelectInput(session, "violin_facets_per_page", selected = "12")
     updateSelectInput(session, "violin_page", selected = "1")
@@ -3254,6 +3262,8 @@ server <- function(input, output, session) {
       smoother = input$smoother,
       show_points = isTRUE(input$show_points),
       show_fit_error = isTRUE(input$show_fit_error),
+      show_statistics_in_title = isTRUE(input$show_statistics_in_title),
+      show_statistics_in_title_violin = isTRUE(input$show_statistics_in_title_violin),
       violin_display = if (
         is.null(input$violin_display) || length(input$violin_display) == 0
       ) "violin" else as.character(input$violin_display[[1]]),
@@ -3311,10 +3321,10 @@ server <- function(input, output, session) {
     common <- c("gene", "plot_type", "filters", "omit_zero_values")
     fields <- switch(settings$plot_type,
                      trajectory = c("trajectory_measure", "log_scale", "expression_minimum", "expression_maximum",
-                                    "progression_variable", "facet_variable", "color_variable", "smoother", "show_points", "show_fit_error",
+                                    "progression_variable", "facet_variable", "color_variable", "smoother", "show_points", "show_fit_error", "show_statistics_in_title",
                                     "facets_per_row", "facet_row_height", "violin_facets_per_page", "violin_page"),
                      violin = c("trajectory_measure", "log_scale", "expression_minimum", "expression_maximum", "x_variable",
-                                "second_dimension", "violin_display", "show_violin_points", "facets_per_row", "facet_row_height",
+                                "second_dimension", "violin_display", "show_violin_points", "show_statistics_in_title_violin", "facets_per_row", "facet_row_height",
                                 "violin_facets_per_page", "violin_page"),
                      correlation = c("trajectory_measure", "comparison_gene", "correlation_color_variable",
                                      "correlation_axis_minimum", "correlation_axis_maximum", "show_orthogonal_fit",
@@ -3922,6 +3932,38 @@ server <- function(input, output, session) {
     text
   })
   
+  # Per-facet annotations reuse the same tests and BH-adjusted p-values
+  # already reported below the plot; no additional statistical calculations.
+  format_facet_p <- function(p) {
+    if (!is.finite(p)) return("NA")
+    if (p < 1e-300) return("<1e-300")
+    format(p, digits = 2, scientific = TRUE, trim = TRUE)
+  }
+  facet_stat_labels <- function(statistics, kind) {
+    if (!isTRUE(statistics$available)) return(NULL)
+    rows <- statistics$results
+    if (!nrow(rows)) return(NULL)
+    labels <- vapply(seq_len(nrow(rows)), function(i) {
+      row <- rows[i, , drop = FALSE]
+      if (identical(kind, "violin")) {
+        paste0(row$facet, " (X^2 = ", formatC(row$statistic, digits = 2, format = "f"),
+               ", df = ", row$degrees_freedom, ", p = ", format_facet_p(row$adjusted_p), ")")
+      } else {
+        paste0(row$facet, " (R = ", formatC(row$rho, digits = 2, format = "f"),
+               ", p = ", format_facet_p(row$adjusted_p), ")")
+      }
+    }, character(1))
+    setNames(labels, rows$facet)
+  }
+  facet_title_labeller <- function(statistics, kind) {
+    labels <- facet_stat_labels(statistics, kind)
+    # ggplot2 expects one label for each facet value. A plain function passed
+    # as labeller is applied to the entire data frame and can create a single
+    # multi-line strip containing every facet; use a named lookup instead.
+    if (is.null(labels)) return(ggplot2::label_value)
+    ggplot2::as_labeller(labels, default = ggplot2::label_value)
+  }
+  
   orthogonal_fit <- function(x, y) {
     complete <- is.finite(x) & is.finite(y)
     x <- x[complete]
@@ -4399,7 +4441,9 @@ server <- function(input, output, session) {
             as.table = TRUE,
             axes = "all_x",
             axis.labels = "all_x",
-            drop = TRUE
+            drop = TRUE,
+            labeller = if (isTRUE(settings$show_statistics_in_title))
+              facet_title_labeller(trajectory_statistics(), "trajectory") else "label_value"
           )
         }
         
@@ -4666,7 +4710,9 @@ server <- function(input, output, session) {
             as.table = TRUE,
             axes = "all_x",
             axis.labels = "all_x",
-            drop = TRUE
+            drop = TRUE,
+            labeller = if (isTRUE(settings$show_statistics_in_title_violin))
+              facet_title_labeller(violin_statistics(), "violin") else "label_value"
           ) +
           scale_y_continuous(
             limits = expression_limits,
