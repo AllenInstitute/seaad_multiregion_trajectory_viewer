@@ -1096,6 +1096,35 @@ ui <- function(request) {
         width: 100%; height: calc(95vh - 233px); min-height: 360px;
         padding: 6px; overflow: hidden; box-sizing: border-box;
       }
+      
+      /* Keep scrolling inside the plot, with room for the statistics note. */
+      @media (min-width: 768px) and (min-height: 520px) {
+        .card-body:has(.tab-pane.active .expression-panel),
+        .card-body:has(> .expression-panel),
+        .tab-content:has(> .tab-pane.active .expression-panel),
+        .tab-pane.active:has(.expression-panel) {
+          display: flex;
+          flex-direction: column;
+          flex: 1 1 0;
+          min-height: 0;
+          overflow: hidden;
+        }
+        .expression-panel {
+          display: flex;
+          flex-direction: column;
+          flex: 1 1 0;
+          min-height: 0;
+        }
+        .expression-panel > :not(.plot-wrapper) { flex: 0 0 auto; }
+        .expression-panel > .plot-wrapper {
+          flex: 1 1 0;
+          height: auto;
+          min-height: 0;
+          overflow: auto !important;
+        }
+        .expression-panel > .matrix-statistics-note { overflow-wrap: anywhere; }
+      }
+      
       .matrix-statistics-note {
         min-height: 30px; padding: 4px 12px 8px; color: #374151;
         font-size: 0.82rem; line-height: 1.25; text-align: center;
